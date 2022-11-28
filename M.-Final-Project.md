@@ -25,7 +25,7 @@ Visit the API docs [link](https://docs.reloadly.com/gift-cards) to get yourself 
 - Do not move to the next step until you are confident which API endpoints will help you get the features implemeted. You can keep notes with a flow of how to get this done.
 
 ### Setting Up Your Environment
-- Clone the application into your local machine using `git clone git@github.com:dbaeka/api-integration-training.git`
+- Clone the application into your local machine using `git clone https://github.com/dbaeka/api-integration-training.git`
 - Create a new branch by running `git checkout -b feature/reloady-integration`
 - Run composer install to install the packages locally
 - Create a database called `integration-training` in your choice of database flavors (MySQL, Oracle etc)
