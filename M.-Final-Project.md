@@ -374,5 +374,61 @@ Some of the fields like status is by default to 411 for Pending. After making th
 **THE NEXT STAGES ARE IMPROVEMENTS TO BE MADE AND YOU SHOULD ONLY PROCEED BELOW IF YOUR PULL REQUEST HAS BEEN REVIEWED**
 
 ### Adding Queue Service
+In the `ReloadlyService.php` file, you will modify the buyGiftCard to be asynchronous. Instead of returning a Success or Error based on response from Reloadly, you will dispatch a job to run the gift card purchase and then return an intermediate state in your response to suggest Pending.
+- Create a job using `php artisan make:job AsyncReloadlyBuyGiftCardJob`. This will create a file called **AsyncReloadlyBuyGiftCardJob** in `app/Jobs` folder. 
+- Open the job file you just created and edit the **__construct** function. You will edit the top of class such that it looks similar to below. You can add as many parameters as you want depending on what information you want to pass into the Job to use later.
+```php
+class AsyncReloadlyBuyGiftCardJob implements ShouldQueue {  
+	use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+	private $transaction_id; // Add variable to store variable in class from construct to use in handle function. You can add as many
+	
+    /**
+     * Create a new job instance.
+     *
+     * @return void
+     */
+   
+	public function __construct($transaction_id) { // Pass transaction id to the job to save
+		$this->transaction_id = $transaction_id; // Save in the class private variable
+	}
+}
+```
+- In the **handle** function, you will add changes to call the **ReloadlyService** API requests. But you will need to change them in the `ReloadlyService.php` class from private to public to make them accessible
+```php
+public function handle() {
+	$transaction = Transaction::find($this->transaction_id);
+	//... Check if $transaction is not empty first before proceeding to call ReloadlyService functions that you called in ReloadlyService::buyGiftCard() function.
+}
+```
+-  In the `ReloadlyService.php` **buyGiftCard** function, edit out the calls to call the private functions to call Reloadly functions to make the order since they are now in the job. Replace with 
+```php
+dispatch(new AsyncReloadlyBuyGiftCardJob($transaction)); // To dispatch the job onto the queue to call later
+//... Continue code here to return the pending response
+```
+This should make your asynchronoous. 
+
+**Bonus** In your Job, you would typically make a call to the callback_url of the user after the success, There is a callback_url column in the table, so you can get that information and pass it along with other values to save using the transaction model. In your job, making a callback is simply calling Guzzle post method with the body response you want to send back. A good thing to note is that, it might be better to use a new job you can dispatch to send the callback, since callbacks to slow users can result in your system having to wait for them to respond.
 
 ### Handling Callbacks
+To handle callbacks from clients, all you have to do is provide a route in `routes/api.php`. Add a post route to get the callback and provide a function in the **ReloadlyController** to handle the callback.
+**routes/api.php**
+```php
+Route::post('/reloadly-callback', 'ReloadlyController@handleCallback')->name('post.reloadly-callback');
+```
+
+**ReloadlyController.php**
+```php
+public function handleCallback(Request $request) {
+	// Handle logging here and any additional checks can be done. Usually you can validate data based on sample callback payloads the API provider gives you.
+	ReloadlyService::processCallback($request->all());
+	return "OK"; // Most common thing to do is return with OK which will have a HTTP Status 200
+}
+```
+
+**ReloadlyService.php**
+```php
+public static function processCallback($data) {
+	// Log callback or process data in callback. You can use it to update the transaction model with new data such as status and reloadly transaction ID
+}
+```
